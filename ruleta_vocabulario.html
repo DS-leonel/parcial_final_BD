@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruleta de Vocabulario en Inglés</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  header h1 {
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    font-weight: 800;
+    background: linear-gradient(90deg, #f7971e, #ffd200);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p { color: #aab; font-size: 0.95rem; margin-top: 4px; }
+
+  /* Score */
+  .scoreboard {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .score-card {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 14px;
+    padding: 14px 22px;
+    text-align: center;
+    min-width: 110px;
+    backdrop-filter: blur(8px);
+  }
+  .score-card .label { font-size: 0.75rem; color: #aab; text-transform: uppercase; letter-spacing: 1px; }
+  .score-card .value { font-size: 2rem; font-weight: 800; margin-top: 2px; }
+  .score-card.hits .value { color: #4ade80; }
+  .score-card.errors .value { color: #f87171; }
+  .score-card.total .value { color: #ffd200; }
+
+  /* Main layout */
+  .main {
+    display: flex;
+    gap: 28px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 1000px;
+  }
+
+  /* Wheel */
+  .wheel-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .wheel-wrapper {
+    position: relative;
+    display: inline-block;
+  }
+  #wheel {
+    border-radius: 50%;
+    box-shadow: 0 0 40px rgba(247, 151, 30, 0.4), 0 0 0 6px rgba(255,255,255,0.1);
+    display: block;
+  }
+  /* Pointer */
+  .pointer {
+    position: absolute;
+    top: 50%;
+    right: -22px;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-top: 22px solid transparent;
+    border-bottom: 22px solid transparent;
+    border-right: 38px solid #ffd200;
+    filter: drop-shadow(0 0 8px #ffd200);
+    z-index: 10;
+  }
+
+  /* Spin button */
+  #btnSpin {
+    background: linear-gradient(135deg, #f7971e, #ffd200);
+    color: #1a1a2e;
+    border: none;
+    padding: 16px 48px;
+    border-radius: 50px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 20px rgba(247,151,30,0.5);
+  }
+  #btnSpin:hover:not(:disabled) { transform: scale(1.06); box-shadow: 0 6px 28px rgba(247,151,30,0.7); }
+  #btnSpin:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Right panel */
+  .panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 24px;
+    width: 320px;
+    max-width: 100%;
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .word-display {
+    text-align: center;
+    background: rgba(0,0,0,0.3);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .word-display .label { font-size: 0.75rem; color: #aab; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .word-display .word {
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-weight: 900;
+    background: linear-gradient(90deg, #f7971e, #ffd200);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Pronunciation */
+  .pronunciation-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .section-title {
+    font-size: 0.78rem;
+    color: #aab;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+  }
+  .btn-row { display: flex; gap: 10px; }
+
+  .btn {
+    flex: 1;
+    padding: 12px 10px;
+    border-radius: 12px;
+    border: none;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-listen {
+    background: rgba(79, 172, 254, 0.2);
+    color: #4facfe;
+    border: 1px solid #4facfe;
+  }
+  .btn-listen:hover:not(:disabled) { background: rgba(79, 172, 254, 0.35); }
+
+  .btn-speak {
+    background: rgba(0, 198, 255, 0.2);
+    color: #00c6ff;
+    border: 1px solid #00c6ff;
+  }
+  .btn-speak:hover:not(:disabled) { background: rgba(0, 198, 255, 0.35); }
+  .btn-speak.recording {
+    background: rgba(248, 113, 113, 0.25);
+    color: #f87171;
+    border-color: #f87171;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(248,113,113,0.5); }
+    50% { box-shadow: 0 0 0 8px rgba(248,113,113,0); }
+  }
+
+  /* Feedback */
+  .feedback {
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 1rem;
+    transition: all 0.3s;
+    min-height: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .feedback.hidden { background: rgba(255,255,255,0.04); color: #555; }
+  .feedback.correct { background: rgba(74, 222, 128, 0.2); border: 1px solid #4ade80; color: #4ade80; }
+  .feedback.wrong { background: rgba(248, 113, 113, 0.2); border: 1px solid #f87171; color: #f87171; }
+  .feedback.info { background: rgba(79, 172, 254, 0.15); border: 1px solid #4facfe; color: #4facfe; }
+  .feedback .sub { font-size: 0.8rem; opacity: 0.8; font-weight: 400; }
+
+  /* Word list */
+  .word-list-section { width: 100%; max-width: 700px; margin-top: 16px; }
+  .word-list-section details summary {
+    cursor: pointer;
+    color: #aab;
+    font-size: 0.85rem;
+    padding: 8px 0;
+    user-select: none;
+  }
+  .word-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .word-chip {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 0.82rem;
+    color: #ccd;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    #wheel { width: 280px; height: 280px; }
+    .panel { width: 290px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎡 Ruleta de Vocabulario en Inglés</h1>
+  <p>Gira la ruleta, escucha la palabra y pronúnciala correctamente</p>
+</header>
+
+<!-- Scoreboard -->
+<div class="scoreboard">
+  <div class="score-card hits">
+    <div class="label">✅ Aciertos</div>
+    <div class="value" id="scoreHits">0</div>
+  </div>
+  <div class="score-card errors">
+    <div class="label">❌ Errores</div>
+    <div class="value" id="scoreErrors">0</div>
+  </div>
+  <div class="score-card total">
+    <div class="label">🎯 Intentos</div>
+    <div class="value" id="scoreTotal">0</div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Wheel -->
+  <div class="wheel-section">
+    <div class="wheel-wrapper">
+      <canvas id="wheel" width="340" height="340"></canvas>
+      <div class="pointer"></div>
+    </div>
+    <button id="btnSpin">🎰 ¡GIRAR!</button>
+  </div>
+
+  <!-- Panel -->
+  <div class="panel">
+    <div class="word-display">
+      <div class="label">Palabra seleccionada</div>
+      <div class="word" id="wordDisplay">—</div>
+    </div>
+
+    <div class="pronunciation-section">
+      <div class="section-title">🔊 Pronunciación</div>
+      <div class="btn-row">
+        <button class="btn btn-listen" id="btnListen" disabled>
+          🔊 Escuchar
+        </button>
+        <button class="btn btn-speak" id="btnSpeak" disabled>
+          🎤 Pronunciar
+        </button>
+      </div>
+    </div>
+
+    <div class="feedback hidden" id="feedback">
+      Gira la ruleta para comenzar
+    </div>
+  </div>
+</div>
+
+<!-- Word list -->
+<div class="word-list-section">
+  <details>
+    <summary>📚 Ver las 20 palabras de la ruleta</summary>
+    <div class="word-grid" id="wordGrid"></div>
+  </details>
+</div>
+
+<script>
+// ============================================================
+// CONFIGURACIÓN DE PALABRAS (20 palabras en inglés)
+// ============================================================
+const WORDS = [
+  'apple', 'dog', 'cat', 'house', 'school',
+  'water', 'book', 'teacher', 'computer', 'music',
+  'bird', 'tree', 'flower', 'happy', 'family',
+  'friend', 'food', 'sun', 'moon', 'car'
+];
+
+// Colores vibrantes para cada sección de la ruleta
+const COLORS = [
+  '#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6',
+  '#1abc9c','#e67e22','#2980b9','#27ae60','#8e44ad',
+  '#c0392b','#16a085','#d35400','#2c3e50','#f1c40f',
+  '#e91e63','#00bcd4','#4caf50','#ff5722','#673ab7'
+];
+
+// ============================================================
+// ESTADO DE LA APLICACIÓN
+// ============================================================
+let currentWord = null;
+let isSpinning = false;
+let isRecording = false;
+let score = { hits: 0, errors: 0, total: 0 };
+
+// ============================================================
+// DIBUJO DE LA RULETA (Canvas API)
+// ============================================================
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const numSections = WORDS.length; // 20
+const angleStep = (2 * Math.PI) / numSections;
+let currentAngle = 0; // Ángulo actual de rotación
+
+function drawWheel(rotationAngle) {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const radius = cx - 5;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < numSections; i++) {
+    const startAngle = rotationAngle + i * angleStep;
+    const endAngle = startAngle + angleStep;
+
+    // Sección coloreada
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Texto de la palabra
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(startAngle + angleStep / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${canvas.width < 300 ? 10 : 12}px Segoe UI, sans-serif`;
+    ctx.shadowColor = 'rgba(0,0,0,0.7)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(WORDS[i], radius - 10, 5);
+    ctx.restore();
+  }
+
+  // Centro decorativo
+  ctx.beginPath();
+  ctx.arc(cx, cy, 18, 0, 2 * Math.PI);
+  ctx.fillStyle = '#1a1a2e';
+  ctx.fill();
+  ctx.strokeStyle = '#ffd200';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+}
+
+// Dibujo inicial
+drawWheel(0);
+
+// ============================================================
+// LÓGICA DE GIRO
+// ============================================================
+function spin() {
+  if (isSpinning) return;
+  isSpinning = true;
+  document.getElementById('btnSpin').disabled = true;
+  document.getElementById('btnListen').disabled = true;
+  document.getElementById('btnSpeak').disabled = true;
+  setFeedback('info', '🎰 Girando...', '');
+  document.getElementById('wordDisplay').textContent = '—';
+
+  const spinDuration = 3500 + Math.random() * 2000; // 3.5 - 5.5 segundos
+  const totalRotation = (8 + Math.random() * 8) * 2 * Math.PI; // 8-16 vueltas completas
+  const startAngle = currentAngle;
+  const targetAngle = startAngle + totalRotation;
+  const startTime = performance.now();
+
+  // Función de easing: desaceleración cubic
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 4);
+  }
+
+  function animate(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / spinDuration, 1);
+    const easedProgress = easeOut(progress);
+
+    currentAngle = startAngle + (targetAngle - startAngle) * easedProgress;
+    drawWheel(currentAngle);
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      currentAngle = currentAngle % (2 * Math.PI);
+      onSpinEnd();
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+function onSpinEnd() {
+  isSpinning = false;
+
+  // Calcular qué sección apunta el puntero (derecha del canvas = ángulo 0)
+  // El puntero apunta a la derecha (ángulo 0 del canvas)
+  // Necesitamos la sección en ángulo 0 (derecha), pero la ruleta rotó currentAngle
+  const normalizedAngle = ((- currentAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  const sectionIndex = Math.floor(normalizedAngle / angleStep) % numSections;
+  currentWord = WORDS[sectionIndex];
+
+  // Mostrar palabra
+  document.getElementById('wordDisplay').textContent = currentWord;
+
+  // Habilitar controles
+  document.getElementById('btnSpin').disabled = false;
+  document.getElementById('btnListen').disabled = false;
+  document.getElementById('btnSpeak').disabled = false;
+
+  setFeedback('info', `Palabra: "${currentWord}"`, 'Presiona 🔊 para escucharla, luego 🎤 para pronunciar');
+
+  // Pronunciar automáticamente después de un breve delay
+  setTimeout(() => speakWord(currentWord), 600);
+}
+
+// ============================================================
+// SÍNTESIS DE VOZ (Text-to-Speech)
+// ============================================================
+function speakWord(word) {
+  if (!('speechSynthesis' in window)) {
+    alert('Tu navegador no soporta síntesis de voz. Usa Chrome o Edge.');
+    return;
+  }
+  window.speechSynthesis.cancel(); // Cancelar cualquier voz activa
+  const utter = new SpeechSynthesisUtterance(word);
+  utter.lang = 'en-US';
+  utter.rate = 0.85;
+  utter.pitch = 1;
+  utter.volume = 1;
+
+  // Intentar seleccionar una voz en inglés
+  const voices = window.speechSynthesis.getVoices();
+  const enVoice = voices.find(v => v.lang.startsWith('en'));
+  if (enVoice) utter.voice = enVoice;
+
+  window.speechSynthesis.speak(utter);
+}
+
+document.getElementById('btnListen').addEventListener('click', () => {
+  if (currentWord) speakWord(currentWord);
+});
+
+// ============================================================
+// RECONOCIMIENTO DE VOZ (Speech-to-Text)
+// ============================================================
+let recognition = null;
+
+function initRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    document.getElementById('btnSpeak').textContent = '🎤 No disponible';
+    document.getElementById('btnSpeak').disabled = true;
+    return null;
+  }
+  const rec = new SpeechRecognition();
+  rec.lang = 'en-US';
+  rec.continuous = false;
+  rec.interimResults = false;
+  rec.maxAlternatives = 5;
+
+  rec.onstart = () => {
+    isRecording = true;
+    const btn = document.getElementById('btnSpeak');
+    btn.textContent = '🔴 Escuchando...';
+    btn.classList.add('recording');
+    setFeedback('info', '🎤 Pronuncia la palabra en voz alta...', '');
+  };
+
+  rec.onresult = (event) => {
+    const alternatives = [];
+    for (let i = 0; i < event.results[0].length; i++) {
+      alternatives.push(event.results[0][i].transcript.toLowerCase().trim());
+    }
+    checkPronunciation(alternatives);
+  };
+
+  rec.onerror = (event) => {
+    let msg = 'Error al acceder al micrófono.';
+    if (event.error === 'no-speech') msg = 'No se detectó voz. ¡Habla más fuerte!';
+    if (event.error === 'not-allowed') msg = 'Permiso de micrófono denegado. Habilítalo en el navegador.';
+    setFeedback('info', '⚠️ ' + msg, '');
+    stopRecording();
+  };
+
+  rec.onend = () => stopRecording();
+  return rec;
+}
+
+function stopRecording() {
+  isRecording = false;
+  const btn = document.getElementById('btnSpeak');
+  btn.textContent = '🎤 Pronunciar';
+  btn.classList.remove('recording');
+}
+
+document.getElementById('btnSpeak').addEventListener('click', () => {
+  if (!currentWord) return;
+  if (isRecording) {
+    recognition?.stop();
+    return;
+  }
+  if (!recognition) recognition = initRecognition();
+  if (!recognition) return;
+  try {
+    recognition.start();
+  } catch(e) {
+    recognition = initRecognition();
+    recognition?.start();
+  }
+});
+
+// ============================================================
+// VALIDACIÓN DE PRONUNCIACIÓN
+// ============================================================
+function checkPronunciation(alternatives) {
+  if (!currentWord) return;
+  const expected = currentWord.toLowerCase().trim();
+
+  // Comparar con todas las alternativas reconocidas
+  const isCorrect = alternatives.some(alt => {
+    // Comparación exacta
+    if (alt === expected) return true;
+    // Comparación parcial: la alternativa contiene la palabra o viceversa
+    if (alt.includes(expected) || expected.includes(alt)) return true;
+    // Tolerancia de 1 carácter de diferencia (errores menores de pronunciación)
+    if (levenshtein(alt, expected) <= 1) return true;
+    return false;
+  });
+
+  score.total++;
+  document.getElementById('scoreTotal').textContent = score.total;
+
+  if (isCorrect) {
+    score.hits++;
+    document.getElementById('scoreHits').textContent = score.hits;
+    setFeedback('correct',
+      '✅ ¡Excelente pronunciación!',
+      `Dijiste: "${alternatives[0]}" | Esperado: "${currentWord}"`
+    );
+  } else {
+    score.errors++;
+    document.getElementById('scoreErrors').textContent = score.errors;
+    setFeedback('wrong',
+      '❌ Inténtalo de nuevo',
+      `Dijiste: "${alternatives[0]}" | Esperado: "${currentWord}"`
+    );
+    // Repetir la pronunciación correcta
+    setTimeout(() => speakWord(currentWord), 800);
+  }
+}
+
+// Distancia de Levenshtein para tolerancia de errores menores
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({length: m+1}, (_, i) => Array.from({length: n+1}, (_, j) => i === 0 ? j : j === 0 ? i : 0));
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++)
+      dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+  return dp[m][n];
+}
+
+// ============================================================
+// UTILIDADES UI
+// ============================================================
+function setFeedback(type, main, sub) {
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback ' + type;
+  fb.innerHTML = `<span>${main}</span>${sub ? `<span class="sub">${sub}</span>` : ''}`;
+}
+
+// Mostrar lista de palabras
+const grid = document.getElementById('wordGrid');
+WORDS.forEach(w => {
+  const chip = document.createElement('div');
+  chip.className = 'word-chip';
+  chip.textContent = w;
+  grid.appendChild(chip);
+});
+
+// Evento girar
+document.getElementById('btnSpin').addEventListener('click', spin);
+
+// Cargar voces cuando estén disponibles
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+}
+
+// Soporte responsive: redibujar canvas al cambiar tamaño
+window.addEventListener('resize', () => {
+  const size = window.innerWidth < 600 ? 280 : 340;
+  canvas.width = size; canvas.height = size;
+  drawWheel(currentAngle);
+});
+</script>
+</body>
+</html>
